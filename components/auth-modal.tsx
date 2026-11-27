@@ -25,7 +25,7 @@ export function AuthModal({ open, mode, busy, message, onClose, onModeChange, on
     <div className="overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section className="modal auth-modal">
         <button className="modal-close" onClick={onClose} aria-label="Bağla"><X size={18}/></button>
-        <div className="auth-emblem"><span>f.</span></div><div className="modal-kicker centered">F-TODO-DA YERİN HAZIRDIR</div>
+        <img className="auth-emblem" src="/icon.svg" alt="F-todo" /><div className="modal-kicker centered">F-TODO-DA YERİN HAZIRDIR</div>
         <h2>{mode === 'signup' ? 'Öz ritmini yarat.' : 'Yenidən xoş gəldin.'}</h2>
         <p className="modal-desc centered">{mode === 'signup' ? 'Todo-ların bütün cihazlarında səninlə olsun.' : 'Hesabına daxil ol, qaldığın yerdən davam et.'}</p>
         <button className="google-button" onClick={onGoogle}><GoogleIcon/> Google ilə {mode === 'signup' ? 'davam et' : 'daxil ol'}</button>

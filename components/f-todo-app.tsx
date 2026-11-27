@@ -1,20 +1,42 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AppSidebar } from '@/components/app-sidebar';
 import { AuthModal } from '@/components/auth-modal';
-import { Hero } from '@/components/hero';
-import { SiteFooter } from '@/components/site-footer';
-import { SiteHeader } from '@/components/site-header';
-import { TodoBoard } from '@/components/todo-board';
+import { BottomBar } from '@/components/ui/BottomBar';
+import { Header } from '@/components/ui/Header';
+import { NoteEditor } from '@/components/note-editor';
+import { NotesView } from '@/components/notes-view';
+import { TasksView } from '@/components/tasks-view';
+import type { AppView } from '@/components/ui/SegmentedControl';
 import { TodoDetailsModal } from '@/components/todo-details-modal';
-import { NewTodoInput, TodoFormModal } from '@/components/todo-form-modal';
+import { TodoFormModal, type NewTodoInput } from '@/components/todo-form-modal';
 import { useAuth } from '@/hooks/use-auth';
+import { useNotes } from '@/hooks/use-notes';
 import { useTodos } from '@/hooks/use-todos';
-import { getPreviousTodoDays, toDateKey, Todo } from '@/lib/todos';
+import { getPreviousTodoDays, toDateKey, type Todo } from '@/lib/todos';
+
+const folderColors: Record<string, string> = {
+  Pink: 'pink',
+  Blue: 'blue',
+  Green: 'green',
+  Yellow: 'yellow',
+  Purple: 'purple',
+  Lines: 'texture',
+};
 
 export function FTodoApp() {
-  const { user, busy, initialized: authInitialized, submitEmailAuth, signInWithGoogle, signOut } = useAuth();
+  const { user, busy, submitEmailAuth, signInWithGoogle, signOut } = useAuth();
   const { todos, syncError, retrySync, saveTodos, deleteTodo } = useTodos(user?.id);
+  const { notes, addNote, updateNote, deleteNote: deleteNoteRecord } = useNotes();
+
+  const [view, setView] = useState<AppView>('notes');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [folder, setFolder] = useState('All');
+  const [gridView, setGridView] = useState(true);
+  const [query, setQuery] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [sortAlphabetical, setSortAlphabetical] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'signup' | 'login'>('signup');
   const [authMessage, setAuthMessage] = useState('');
@@ -31,9 +53,15 @@ export function FTodoApp() {
   const onceTodos = useMemo(() => today ? todos.filter((todo) => todo.kind === 'once' && todo.createdAt.slice(0, 10) <= todayKey) : [], [todos, today, todayKey]);
   const previousDays = useMemo(() => getPreviousTodoDays(todos, today), [todos, today]);
   const currentSelectedTodo = selectedTodo ? todos.find((todo) => todo.id === selectedTodo.id) ?? null : null;
+  const editingNote = notes.find((note) => note.id === editingId) ?? null;
+  const visibleNotes = useMemo(() => {
+    const color = folderColors[folder];
+    return color ? notes.filter((note) => note.color === color) : notes;
+  }, [notes, folder]);
 
   useEffect(() => {
     setToday(new Date());
+    setSidebarOpen(window.innerWidth >= 768);
     if ('Notification' in window) setNotificationsEnabled(Notification.permission === 'granted');
   }, []);
 
@@ -117,9 +145,7 @@ export function FTodoApp() {
   async function handleAuthSubmit(form: FormData) {
     const result = await submitEmailAuth(authMode, form);
     setAuthMessage(result.message);
-    if (result.signedIn) {
-      window.setTimeout(() => setAuthOpen(false), 900);
-    }
+    if (result.signedIn) window.setTimeout(() => setAuthOpen(false), 900);
   }
 
   async function handleGoogleAuth() {
@@ -127,13 +153,41 @@ export function FTodoApp() {
     if (message) setAuthMessage(message);
   }
 
+  function handleCreate() {
+    if (view === 'notes') {
+      setEditingId(addNote().id);
+    } else {
+      setNewTodoKind('once');
+      setFormOpen(true);
+    }
+  }
+
+  const sortedDaily = sortAlphabetical ? [...todayTodos].sort((a, b) => a.title.localeCompare(b.title)) : todayTodos;
+  const sortedOnce = sortAlphabetical ? [...onceTodos].sort((a, b) => a.title.localeCompare(b.title)) : onceTodos;
+
   return (
-    <main>
-      <SiteHeader user={user} onOpenAuth={(mode) => { setAuthMode(mode); setAuthMessage(''); setAuthOpen(true); }} onSignOut={signOut}/>
-      {authInitialized && !user && <Hero date={today} onCreate={() => { setNewTodoKind('once'); setFormOpen(true); }}/>}
-      {syncError && <div className="sync-notice" role="alert"><span>{syncError} Qonaq todo-ları brauzerdə saxlanılıb.</span><button onClick={retrySync}>Yenidən yoxla</button></div>}
-      <TodoBoard showIntro={!user} todos={todos} dailyTodos={todayTodos} onceTodos={onceTodos} previousDays={previousDays} today={today} todayKey={todayKey} elapsed={getElapsed} onCreate={(kind) => { setNewTodoKind(kind); setFormOpen(true); }} onToggleDone={toggleDone} onOpenDetails={setSelectedTodo} onStartTimer={startTimer} onPauseTimer={pauseTimer}/>
-      <SiteFooter year={today?.getFullYear() ?? null}/>
+    <main className={`app-shell ${sidebarOpen ? 'sidebar-open' : ''}`}>
+      <AppSidebar user={user} folder={folder} onFolder={setFolder} onOpenAuth={(mode) => { setAuthMode(mode); setAuthMessage(''); setAuthOpen(true); }} onSignOut={signOut} onClose={() => { if (window.innerWidth < 768) setSidebarOpen(false); }}/>
+      {sidebarOpen && <button type="button" className="sidebar-scrim" aria-label="Qovluqları bağla" onClick={() => setSidebarOpen(false)}/>}
+      <div className="app-content">
+        <Header
+          view={view}
+          onViewChange={setView}
+          onSidebar={() => setSidebarOpen(!sidebarOpen)}
+          gridView={gridView}
+          onToggleView={() => setGridView(!gridView)}
+          sortLabel={sortAlphabetical ? 'Yaradılma sırasına görə sırala' : 'Əlifbaya görə sırala'}
+          onSort={() => setSortAlphabetical(!sortAlphabetical)}
+        />
+        {syncError && <div className="sync-notice" role="alert"><span>{syncError} Qonaq todo-ları brauzerdə saxlanılıb.</span><button onClick={retrySync}>Yenidən yoxla</button></div>}
+        {view === 'notes' ? (
+          <NotesView notes={visibleNotes} query={query} folder={folder} gridView={gridView} onOpen={(note) => setEditingId(note.id)}/>
+        ) : (
+          <TasksView todos={todos} dailyTodos={sortedDaily} onceTodos={sortedOnce} previousDays={previousDays} today={today} todayKey={todayKey} query={query} elapsed={getElapsed} onCreate={() => { setNewTodoKind('once'); setFormOpen(true); }} onToggleDone={toggleDone} onOpenDetails={setSelectedTodo}/>
+        )}
+      </div>
+      <BottomBar query={query} onQueryChange={setQuery} onCreate={handleCreate} createLabel={view === 'notes' ? 'Yeni qeyd' : 'Yeni tapşırıq'}/>
+      <NoteEditor note={editingNote} onChange={updateNote} onDelete={deleteNoteRecord} onClose={() => setEditingId(null)}/>
       <TodoFormModal open={formOpen} initialKind={newTodoKind} today={today} onClose={() => setFormOpen(false)} onSubmit={handleCreateTodo}/>
       <AuthModal open={authOpen} mode={authMode} busy={busy} message={authMessage} onClose={() => setAuthOpen(false)} onModeChange={(mode) => { setAuthMode(mode); setAuthMessage(''); }} onSubmit={handleAuthSubmit} onGoogle={handleGoogleAuth}/>
       <TodoDetailsModal todo={currentSelectedTodo} todayKey={todayKey} elapsed={getElapsed} onClose={() => setSelectedTodo(null)} onDelete={async (todo) => { await deleteTodo(todo.id); setSelectedTodo(null); }} onStartTimer={startTimer} onPauseTimer={pauseTimer}/>

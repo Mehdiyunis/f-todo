@@ -39,7 +39,7 @@ export function TodoFormModal({ open, initialKind, today, onClose, onSubmit }: T
     <div className="overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section className="modal todo-modal">
         <button className="modal-close" onClick={onClose} aria-label="Bağla"><X size={18}/></button>
-        <div className="modal-kicker"><span className="brand-mark">f.</span> YENİ TODO</div>
+        <div className="modal-kicker"><img className="modal-logo" src="/icon.svg" alt="" /> YENİ TODO</div>
         <h2>Bir işə yer aç.</h2><p className="modal-desc">Fikrini yaz, qalanını zamanla həll edərik.</p>
         <form onSubmit={submit}>
           <label className="field-label" htmlFor="todo-title">Todo başlığı</label>

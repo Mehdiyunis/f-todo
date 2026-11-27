@@ -15,7 +15,7 @@ export function SiteHeader({ user, onOpenAuth, onSignOut }: SiteHeaderProps) {
 
   return (
     <header className="nav">
-      <a className="brand" href="#"><span className="brand-mark">f.</span><span>F-todo</span></a>
+      <a className="brand" href="#"><img className="brand-image" src="/logo.svg" alt="F-todo" /></a>
       <nav className="nav-links"><a href="/how-it-works">Necə işləyir?</a></nav>
       <div className="nav-actions">
         {user ? (

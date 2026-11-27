@@ -44,7 +44,7 @@ export default function HowItWorksPage() {
   return (
     <main className="info-page">
       <header className="info-nav">
-        <Link className="brand" href="/"><span className="brand-mark">f.</span><span>F-todo</span></Link>
+        <Link className="brand" href="/"><img className="brand-image" src="/logo.svg" alt="F-todo" /></Link>
         <Link className="back-link" href="/"><ArrowLeft size={15}/> Ana səhifə</Link>
       </header>
 
