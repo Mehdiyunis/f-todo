@@ -1,53 +1,132 @@
 'use client';
 
-import { LogOut, StickyNote } from 'lucide-react';
-import { NOTE_COLORS, palette, type NoteColor } from '@/lib/theme';
+import { useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
+import { Download, FolderClosed, Inbox, LayoutGrid, ListFilter, Lock, Trash2, UserRound } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { DrawerFooter, type DrawerFooterAction } from '@/components/drawer/DrawerFooter';
+import { DrawerHeader } from '@/components/drawer/DrawerHeader';
+import { FolderItem } from '@/components/drawer/FolderItem';
+import { MoreItem } from '@/components/drawer/MoreItem';
+import { palette } from '@/lib/theme';
 
 type AppSidebarProps = {
+  visible: boolean;
   user: { email?: string | null } | null;
+  folders: string[];
+  counts: Record<string, number>;
   folder: string;
   onFolder: (folder: string) => void;
+  onNewFolder: () => void;
   onOpenAuth: (mode: 'signup' | 'login') => void;
   onSignOut: () => void;
+  onAccount: () => void;
+  onSort: () => void;
+  onToggleView: () => void;
   onClose: () => void;
 };
 
-const folderLabels: Record<NoteColor, string> = {
-  none: 'Without color',
-  pink: 'Pink',
-  blue: 'Blue',
-  green: 'Green',
-  yellow: 'Yellow',
-  purple: 'Purple',
-  texture: 'Lines',
+type FolderIcon = { icon: LucideIcon; color: string; background?: string; outlined?: boolean };
+
+const FOLDER_ICONS: Record<string, FolderIcon> = {
+  All: { icon: Inbox, color: palette.drawerAll, background: palette.drawerActive },
+  Uncategorized: { icon: FolderClosed, color: palette.drawerAll },
+  Locked: { icon: Lock, color: palette.accent },
+  'Recently Deleted': { icon: Trash2, color: palette.textSecondary },
 };
 
-export function AppSidebar({ user, folder, onFolder, onOpenAuth, onSignOut, onClose }: AppSidebarProps) {
+const CUSTOM_FOLDER_ICON: FolderIcon = { icon: FolderClosed, color: palette.accent, background: palette.drawerActive };
+
+export function AppSidebar({ visible, user, folders, counts, folder, onFolder, onNewFolder, onOpenAuth, onSignOut, onAccount, onSort, onToggleView, onClose }: AppSidebarProps) {
+  const router = useRouter();
+  const panelRef = useRef<HTMLElement | null>(null);
+  const closeRef = useRef<HTMLButtonElement | null>(null);
+  const closeHandler = useRef(onClose);
+  closeHandler.current = onClose;
+
+  useEffect(() => {
+    if (!visible) return;
+    const trigger = document.activeElement as HTMLElement | null;
+    const focusTimer = window.setTimeout(() => closeRef.current?.focus(), 0);
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeHandler.current();
+        return;
+      }
+      if (event.key !== 'Tab' || !panelRef.current) return;
+      const focusables = Array.from(panelRef.current.querySelectorAll<HTMLElement>('button:not([disabled])'));
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      window.clearTimeout(focusTimer);
+      requestAnimationFrame(() => trigger?.focus());
+    };
+  }, [visible]);
+
+  const footerActions: DrawerFooterAction[] = [
+    { label: 'Sırala', icon: ListFilter, onPress: onSort },
+    { label: 'Hesab', icon: UserRound, onPress: onAccount },
+    { label: 'Görünüş', icon: LayoutGrid, onPress: onToggleView },
+    {
+      label: 'Endir',
+      icon: Download,
+      onPress: () => {
+        onClose();
+        router.push('/download');
+      },
+    },
+  ];
+
   return (
-    <aside className="sidebar" aria-label="Qovluqlar">
-      <div className="sidebar-brand"><span className="sidebar-logo">f</span><span>f-todo</span></div>
-      <div className="sidebar-section">QOVLUQLAR</div>
-      <button type="button" className={`folder-item ${folder === 'All' ? 'active' : ''}`} onClick={() => { onFolder('All'); onClose(); }}>
-        <StickyNote size={18} strokeWidth={1.6}/><span>All</span>
-      </button>
-      {NOTE_COLORS.filter((color) => color !== 'none').map((color) => (
-        <button type="button" key={color} className={`folder-item ${folder === folderLabels[color] ? 'active' : ''}`} onClick={() => { onFolder(folderLabels[color]); onClose(); }}>
-          <span className="folder-dot" style={{ backgroundColor: palette[color] }}/><span>{folderLabels[color]}</span>
-        </button>
-      ))}
-      <div className="sidebar-account">
-        {user ? (
-          <>
-            <span className="sidebar-email">{user.email}</span>
-            <button type="button" className="sidebar-auth" onClick={onSignOut}><LogOut size={16} strokeWidth={1.6}/> Hesabdan çıx</button>
-          </>
-        ) : (
-          <>
-            <button type="button" className="sidebar-auth" onClick={() => { onOpenAuth('login'); onClose(); }}>Daxil ol</button>
-            <button type="button" className="sidebar-auth primary" onClick={() => { onOpenAuth('signup'); onClose(); }}>Hesab yarat</button>
-          </>
-        )}
-      </div>
-    </aside>
+    <div className={`drawer-layer${visible ? ' open' : ''}`} aria-hidden={!visible}>
+      <button type="button" className="drawer-scrim" aria-label="Paneli bağla" tabIndex={-1} onClick={onClose} />
+      <aside ref={panelRef} className="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="drawer-folders-title">
+        <DrawerHeader closeRef={closeRef} onClose={onClose} onNew={onNewFolder} />
+        <div className="drawer-scroll">
+          {folders.map((name) => {
+            const meta = FOLDER_ICONS[name] ?? CUSTOM_FOLDER_ICON;
+            return (
+              <FolderItem
+                key={name}
+                label={name}
+                count={counts[name] ?? 0}
+                icon={meta.icon}
+                iconColor={meta.color}
+                iconBackground={meta.background}
+                outlined={meta.outlined}
+                active={folder === name}
+                onPress={() => onFolder(name)}
+              />
+            );
+          })}
+          <div className="drawer-divider" />
+          <h2 className="drawer-section-title">More</h2>
+          {user ? (
+            <>
+              <MoreItem label={user.email ?? ''} onPress={onAccount} />
+              <MoreItem label="Çıxış" onPress={onSignOut} />
+            </>
+          ) : (
+            <>
+              <MoreItem label="Daxil ol" onPress={() => onOpenAuth('login')} />
+              <MoreItem label="Hesab yarat" highlighted onPress={() => onOpenAuth('signup')} />
+            </>
+          )}
+        </div>
+        <DrawerFooter actions={footerActions} />
+      </aside>
+    </div>
   );
 }

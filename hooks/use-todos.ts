@@ -83,5 +83,10 @@ export function useTodos(userId: string | undefined) {
     setTodos((current) => current.filter((todo) => todo.id !== todoId));
   }, [userId]);
 
-  return { todos, ready, syncError, retrySync, saveTodos, deleteTodo };
+  const clear = useCallback(() => {
+    setTodos([]);
+    localStorage.removeItem(TODO_STORAGE_KEY);
+  }, []);
+
+  return { todos, ready, syncError, retrySync, saveTodos, deleteTodo, clear };
 }

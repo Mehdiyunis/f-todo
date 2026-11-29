@@ -13,6 +13,17 @@ export const palette = {
   green: '#A9C7A3',
   yellow: '#DAC99B',
   purple: '#BBA9D6',
+  drawer: '#252525',
+  drawerActive: '#30323A',
+  drawerDivider: '#333333',
+  drawerIconMuted: '#9A9A9F',
+  drawerAll: '#D1D1D6',
+  folderBlue: '#A9C8DE',
+  folderGreen: '#A9C9A4',
+  folderYellow: '#DCCB93',
+  folderPurple: '#BFAEDC',
+  folderLines: '#2A2A2D',
+  new: '#F5A400',
 } as const;
 
 export const theme = {
@@ -46,10 +57,13 @@ export type Note = {
   title: string;
   body: string;
   color: NoteColor;
+  folder?: string;
+  deletedAt?: string;
   updatedAt: string;
 };
 
 export const NOTES_STORAGE_KEY = 'f-todo-notes-v2';
+export const FOLDERS_STORAGE_KEY = 'f-todo-folders-v1';
 
 export function formatNoteDate(iso: string): string {
   const date = new Date(iso);

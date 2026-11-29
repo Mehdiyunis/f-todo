@@ -40,7 +40,6 @@ export function TasksView({ todos, dailyTodos, onceTodos, previousDays, today, t
 
   return (
     <section className="page-content">
-      <h1 className="page-title">Tasks</h1>
       <div className="tasks-date">{today ? formatDate(today) : 'Bu gün'}</div>
       <h2 className="section-title">To Be Completed</h2>
       {pending.length ? (

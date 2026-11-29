@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AccountModal } from '@/components/account-modal';
 import { AppSidebar } from '@/components/app-sidebar';
 import { AuthModal } from '@/components/auth-modal';
 import { BottomBar } from '@/components/ui/BottomBar';
@@ -12,23 +13,17 @@ import type { AppView } from '@/components/ui/SegmentedControl';
 import { TodoDetailsModal } from '@/components/todo-details-modal';
 import { TodoFormModal, type NewTodoInput } from '@/components/todo-form-modal';
 import { useAuth } from '@/hooks/use-auth';
+import { useFolders } from '@/hooks/use-folders';
 import { useNotes } from '@/hooks/use-notes';
 import { useTodos } from '@/hooks/use-todos';
+import { BASE_FOLDERS, TRASH_FOLDER, noteInFolder } from '@/lib/folders';
 import { getPreviousTodoDays, toDateKey, type Todo } from '@/lib/todos';
 
-const folderColors: Record<string, string> = {
-  Pink: 'pink',
-  Blue: 'blue',
-  Green: 'green',
-  Yellow: 'yellow',
-  Purple: 'purple',
-  Lines: 'texture',
-};
-
 export function FTodoApp() {
-  const { user, busy, submitEmailAuth, signInWithGoogle, signOut } = useAuth();
-  const { todos, syncError, retrySync, saveTodos, deleteTodo } = useTodos(user?.id);
-  const { notes, addNote, updateNote, deleteNote: deleteNoteRecord } = useNotes();
+  const { user, busy, submitEmailAuth, signInWithGoogle, signOut, deleteAccount } = useAuth();
+  const { todos, syncError, retrySync, saveTodos, deleteTodo, clear: clearTodos } = useTodos(user?.id);
+  const { notes, addNote, updateNote, deleteNote: deleteNoteRecord, restoreNote, deleteNotePermanently, clear: clearNotes } = useNotes();
+  const { folders: customFolders, addFolder, clear: clearFolders } = useFolders();
 
   const [view, setView] = useState<AppView>('notes');
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -40,6 +35,7 @@ export function FTodoApp() {
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'signup' | 'login'>('signup');
   const [authMessage, setAuthMessage] = useState('');
+  const [accountOpen, setAccountOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [newTodoKind, setNewTodoKind] = useState<'once' | 'daily'>('once');
   const [selectedTodo, setSelectedTodo] = useState<Todo | null>(null);
@@ -54,10 +50,17 @@ export function FTodoApp() {
   const previousDays = useMemo(() => getPreviousTodoDays(todos, today), [todos, today]);
   const currentSelectedTodo = selectedTodo ? todos.find((todo) => todo.id === selectedTodo.id) ?? null : null;
   const editingNote = notes.find((note) => note.id === editingId) ?? null;
-  const visibleNotes = useMemo(() => {
-    const color = folderColors[folder];
-    return color ? notes.filter((note) => note.color === color) : notes;
-  }, [notes, folder]);
+  const visibleNotes = useMemo(
+    () => notes.filter((note) => noteInFolder(note, folder)),
+    [notes, folder],
+  );
+
+  const folderCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const name of [...BASE_FOLDERS, ...customFolders])
+      counts[name] = notes.filter((note) => noteInFolder(note, name)).length;
+    return counts;
+  }, [notes, customFolders]);
 
   useEffect(() => {
     setToday(new Date());
@@ -155,11 +158,32 @@ export function FTodoApp() {
 
   function handleCreate() {
     if (view === 'notes') {
-      setEditingId(addNote().id);
+      const custom = folder !== 'All' && folder !== 'Uncategorized' && folder !== TRASH_FOLDER ? folder : undefined;
+      setEditingId(addNote(custom).id);
     } else {
       setNewTodoKind('once');
       setFormOpen(true);
     }
+  }
+
+  function createFolder() {
+    const name = window.prompt('Yeni qovluq', 'Yeni qovluq')?.trim();
+    if (!name) return;
+    if (BASE_FOLDERS.includes(name) || !addFolder(name)) {
+      window.alert('Bu qovluq artıq var.');
+      return;
+    }
+    setFolder(name);
+    setView('notes');
+  }
+
+  async function handleDeleteAccount(): Promise<string | null> {
+    const error = await deleteAccount();
+    if (error) return error;
+    clearTodos();
+    clearNotes();
+    clearFolders();
+    return null;
   }
 
   const sortedDaily = sortAlphabetical ? [...todayTodos].sort((a, b) => a.title.localeCompare(b.title)) : todayTodos;
@@ -167,8 +191,21 @@ export function FTodoApp() {
 
   return (
     <main className={`app-shell ${sidebarOpen ? 'sidebar-open' : ''}`}>
-      <AppSidebar user={user} folder={folder} onFolder={setFolder} onOpenAuth={(mode) => { setAuthMode(mode); setAuthMessage(''); setAuthOpen(true); }} onSignOut={signOut} onClose={() => { if (window.innerWidth < 768) setSidebarOpen(false); }}/>
-      {sidebarOpen && <button type="button" className="sidebar-scrim" aria-label="Qovluqları bağla" onClick={() => setSidebarOpen(false)}/>}
+      <AppSidebar
+        visible={sidebarOpen}
+        user={user}
+        folders={[...BASE_FOLDERS, ...customFolders]}
+        counts={folderCounts}
+        folder={folder}
+        onFolder={(name) => { setFolder(name); setView('notes'); setSidebarOpen(false); }}
+        onNewFolder={() => { createFolder(); setSidebarOpen(false); }}
+        onOpenAuth={(mode) => { setAuthMode(mode); setAuthMessage(''); setAuthOpen(true); setSidebarOpen(false); }}
+        onSignOut={() => { signOut(); setSidebarOpen(false); }}
+        onAccount={() => { setAccountOpen(true); setSidebarOpen(false); }}
+        onSort={() => { setSortAlphabetical(!sortAlphabetical); setSidebarOpen(false); }}
+        onToggleView={() => { setGridView(!gridView); setSidebarOpen(false); }}
+        onClose={() => setSidebarOpen(false)}
+      />
       <div className="app-content">
         <Header
           view={view}
@@ -187,9 +224,10 @@ export function FTodoApp() {
         )}
       </div>
       <BottomBar query={query} onQueryChange={setQuery} onCreate={handleCreate} createLabel={view === 'notes' ? 'Yeni qeyd' : 'Yeni tapşırıq'}/>
-      <NoteEditor note={editingNote} onChange={updateNote} onDelete={deleteNoteRecord} onClose={() => setEditingId(null)}/>
+      <NoteEditor note={editingNote} onChange={updateNote} onDelete={deleteNoteRecord} onRestore={restoreNote} onDeletePermanently={deleteNotePermanently} onClose={() => setEditingId(null)}/>
       <TodoFormModal open={formOpen} initialKind={newTodoKind} today={today} onClose={() => setFormOpen(false)} onSubmit={handleCreateTodo}/>
       <AuthModal open={authOpen} mode={authMode} busy={busy} message={authMessage} onClose={() => setAuthOpen(false)} onModeChange={(mode) => { setAuthMode(mode); setAuthMessage(''); }} onSubmit={handleAuthSubmit} onGoogle={handleGoogleAuth}/>
+      <AccountModal open={accountOpen} email={user?.email} signedIn={Boolean(user)} onClose={() => setAccountOpen(false)} onSignOut={() => { signOut(); setAccountOpen(false); }} onDeleteAccount={handleDeleteAccount}/>
       <TodoDetailsModal todo={currentSelectedTodo} todayKey={todayKey} elapsed={getElapsed} onClose={() => setSelectedTodo(null)} onDelete={async (todo) => { await deleteTodo(todo.id); setSelectedTodo(null); }} onStartTimer={startTimer} onPauseTimer={pauseTimer}/>
     </main>
   );
