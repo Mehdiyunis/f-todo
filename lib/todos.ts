@@ -19,6 +19,8 @@ export type Todo = {
   activeSince?: number;
   updatedAt?: string;
   owner?: string;
+  /** Lokal dəyişiklik hələ Supabase-ə yüklənməyib. */
+  pendingSync?: boolean;
 };
 
 export type TodoRow = {
@@ -141,6 +143,7 @@ export function fromTodoRow(row: TodoRow, owner: string): Todo {
     sessions: row.sessions ?? {},
     updatedAt: row.updated_at ?? row.created_at,
     owner,
+    pendingSync: false,
   };
 }
 
