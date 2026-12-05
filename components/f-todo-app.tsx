@@ -22,8 +22,11 @@ import { getPreviousTodoDays, toDateKey, type Todo } from '@/lib/todos';
 export function FTodoApp() {
   const { user, busy, submitEmailAuth, signInWithGoogle, signOut, deleteAccount } = useAuth();
   const { todos, syncError, retrySync, saveTodos, deleteTodo, clear: clearTodos } = useTodos(user?.id);
-  const { notes, addNote, updateNote, deleteNote: deleteNoteRecord, restoreNote, deleteNotePermanently, clear: clearNotes } = useNotes();
-  const { folders: customFolders, addFolder, clear: clearFolders } = useFolders();
+  const { notes, addNote, updateNote, deleteNote: deleteNoteRecord, restoreNote, deleteNotePermanently, clear: clearNotes } = useNotes(user?.id);
+  const noteFolders = notes
+    .map((note) => note.folder)
+    .filter((name): name is string => Boolean(name) && !BASE_FOLDERS.includes(name as string));
+  const { folders: customFolders, addFolder, clear: clearFolders } = useFolders(noteFolders);
 
   const [view, setView] = useState<AppView>('notes');
   const [sidebarOpen, setSidebarOpen] = useState(false);

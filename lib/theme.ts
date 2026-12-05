@@ -60,9 +60,13 @@ export type Note = {
   folder?: string;
   deletedAt?: string;
   updatedAt: string;
+  owner?: string;
+  /** Lokal dəyişiklik hələ Supabase-ə yüklənməyib. */
+  pendingSync?: boolean;
 };
 
 export const NOTES_STORAGE_KEY = 'f-todo-notes-v2';
+export const NOTES_DELETED_STORAGE_KEY = 'f-todo-deleted-notes-v1';
 export const FOLDERS_STORAGE_KEY = 'f-todo-folders-v1';
 
 export function formatNoteDate(iso: string): string {
