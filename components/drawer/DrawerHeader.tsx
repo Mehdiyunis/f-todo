@@ -13,7 +13,7 @@ export function DrawerHeader({ closeRef, onClose, onNew }: DrawerHeaderProps) {
   return (
     <div className="drawer-header">
       <button ref={closeRef} type="button" className="drawer-close" aria-label="Paneli bağla" onClick={onClose}>
-        <PanelLeftClose size={22} strokeWidth={1.5} aria-hidden="true" />
+        <PanelLeftClose size={20} strokeWidth={1.5} aria-hidden="true" />
       </button>
       <div className="drawer-folder-heading">
         <h2 className="drawer-section-label" id="drawer-folders-title">Folders</h2>

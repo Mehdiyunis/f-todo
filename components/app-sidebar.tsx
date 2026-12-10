@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { Download, FolderClosed, Inbox, LayoutGrid, ListFilter, Lock, Trash2, UserRound } from 'lucide-react';
+import { Download, FolderClosed, Inbox, Lock, Trash2, UserRound } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { DrawerFooter, type DrawerFooterAction } from '@/components/drawer/DrawerFooter';
 import { DrawerHeader } from '@/components/drawer/DrawerHeader';
@@ -21,8 +21,6 @@ type AppSidebarProps = {
   onOpenAuth: (mode: 'signup' | 'login') => void;
   onSignOut: () => void;
   onAccount: () => void;
-  onSort: () => void;
-  onToggleView: () => void;
   onClose: () => void;
 };
 
@@ -37,7 +35,7 @@ const FOLDER_ICONS: Record<string, FolderIcon> = {
 
 const CUSTOM_FOLDER_ICON: FolderIcon = { icon: FolderClosed, color: palette.accent, background: palette.drawerActive };
 
-export function AppSidebar({ visible, user, folders, counts, folder, onFolder, onNewFolder, onOpenAuth, onSignOut, onAccount, onSort, onToggleView, onClose }: AppSidebarProps) {
+export function AppSidebar({ visible, user, folders, counts, folder, onFolder, onNewFolder, onOpenAuth, onSignOut, onAccount, onClose }: AppSidebarProps) {
   const router = useRouter();
   const panelRef = useRef<HTMLElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
@@ -46,39 +44,18 @@ export function AppSidebar({ visible, user, folders, counts, folder, onFolder, o
 
   useEffect(() => {
     if (!visible) return;
-    const trigger = document.activeElement as HTMLElement | null;
-    const focusTimer = window.setTimeout(() => closeRef.current?.focus(), 0);
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         event.preventDefault();
         closeHandler.current();
-        return;
-      }
-      if (event.key !== 'Tab' || !panelRef.current) return;
-      const focusables = Array.from(panelRef.current.querySelectorAll<HTMLElement>('button:not([disabled])'));
-      if (focusables.length === 0) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
       }
     }
     document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      window.clearTimeout(focusTimer);
-      requestAnimationFrame(() => trigger?.focus());
-    };
+    return () => document.removeEventListener('keydown', onKeyDown);
   }, [visible]);
 
   const footerActions: DrawerFooterAction[] = [
-    { label: 'Sırala', icon: ListFilter, onPress: onSort },
     { label: 'Hesab', icon: UserRound, onPress: onAccount },
-    { label: 'Görünüş', icon: LayoutGrid, onPress: onToggleView },
     {
       label: 'Endir',
       icon: Download,
@@ -90,11 +67,12 @@ export function AppSidebar({ visible, user, folders, counts, folder, onFolder, o
   ];
 
   return (
-    <div className={`drawer-layer${visible ? ' open' : ''}`} aria-hidden={!visible}>
-      <button type="button" className="drawer-scrim" aria-label="Paneli bağla" tabIndex={-1} onClick={onClose} />
-      <aside ref={panelRef} className="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="drawer-folders-title">
-        <DrawerHeader closeRef={closeRef} onClose={onClose} onNew={onNewFolder} />
-        <div className="drawer-scroll">
+    <>
+      <button type="button" className="sidebar-scrim" aria-label="Paneli bağla" tabIndex={-1} onClick={onClose} />
+      <aside ref={panelRef} className="app-sidebar" aria-hidden={!visible} aria-label="Qovluqlar">
+        <div className="drawer-panel">
+          <DrawerHeader closeRef={closeRef} onClose={onClose} onNew={onNewFolder} />
+          <div className="drawer-scroll">
           {folders.map((name) => {
             const meta = FOLDER_ICONS[name] ?? CUSTOM_FOLDER_ICON;
             return (
@@ -126,7 +104,8 @@ export function AppSidebar({ visible, user, folders, counts, folder, onFolder, o
           )}
         </div>
         <DrawerFooter actions={footerActions} />
+        </div>
       </aside>
-    </div>
+    </>
   );
 }

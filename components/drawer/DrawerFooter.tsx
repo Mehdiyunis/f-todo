@@ -13,7 +13,7 @@ export function DrawerFooter({ actions }: { actions: DrawerFooterAction[] }) {
     <footer className="drawer-footer">
       {actions.map(({ label, icon: Icon, onPress }) => (
         <button type="button" key={label} className="drawer-footer-action" aria-label={label} onClick={onPress}>
-          <Icon size={22} strokeWidth={1.5} aria-hidden="true" />
+          <Icon size={20} strokeWidth={1.5} aria-hidden="true" />
           <span>{label}</span>
         </button>
       ))}

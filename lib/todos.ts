@@ -38,6 +38,7 @@ export type TodoRow = {
 };
 
 export const TODO_STORAGE_KEY = 'f-todo-items-v1';
+export const SORT_STORAGE_KEY = 'f-todo-sort-order-v1';
 export const WEEKDAY_LABELS = ['B.e', 'Ç.a', 'Çər', 'C.a', 'Cüm', 'Şən', 'Baz'];
 const WEEKDAY_NAMES = ['Bazar', 'Bazar ertəsi', 'Çərşənbə axşamı', 'Çərşənbə', 'Cümə axşamı', 'Cümə', 'Şənbə'];
 const MONTH_NAMES = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avqust', 'sentyabr', 'oktyabr', 'noyabr', 'dekabr'];

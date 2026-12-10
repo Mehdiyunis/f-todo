@@ -23,7 +23,7 @@ export function FolderItem({ label, count, icon: Icon, iconColor, iconBackground
       onClick={onPress}
     >
       <span className={`drawer-folder-icon${outlined ? ' outlined' : ''}`} style={{ color: iconColor, backgroundColor: iconBackground ?? 'transparent' }}>
-        <Icon size={22} strokeWidth={1.6} aria-hidden="true" />
+        <Icon size={20} strokeWidth={1.6} aria-hidden="true" />
       </span>
       <span className="drawer-row-label">{label}</span>
       <span className="drawer-row-count">{count}</span>

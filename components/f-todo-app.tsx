@@ -17,7 +17,7 @@ import { useFolders } from '@/hooks/use-folders';
 import { useNotes } from '@/hooks/use-notes';
 import { useTodos } from '@/hooks/use-todos';
 import { BASE_FOLDERS, TRASH_FOLDER, noteInFolder } from '@/lib/folders';
-import { getPreviousTodoDays, toDateKey, type Todo } from '@/lib/todos';
+import { SORT_STORAGE_KEY, getPreviousTodoDays, toDateKey, type Todo } from '@/lib/todos';
 
 export function FTodoApp() {
   const { user, busy, submitEmailAuth, signInWithGoogle, signOut, deleteAccount } = useAuth();
@@ -34,7 +34,7 @@ export function FTodoApp() {
   const [gridView, setGridView] = useState(true);
   const [query, setQuery] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [sortAlphabetical, setSortAlphabetical] = useState(false);
+  const [sortOrder, setSortOrder] = useState<'oldest' | 'newest'>('oldest');
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'signup' | 'login'>('signup');
   const [authMessage, setAuthMessage] = useState('');
@@ -69,7 +69,30 @@ export function FTodoApp() {
     setToday(new Date());
     setSidebarOpen(window.innerWidth >= 768);
     if ('Notification' in window) setNotificationsEnabled(Notification.permission === 'granted');
+    try {
+      const stored = window.localStorage.getItem(SORT_STORAGE_KEY);
+      if (stored === 'oldest' || stored === 'newest') setSortOrder(stored);
+    } catch {
+      // Storage may be unavailable; keep the default order.
+    }
   }, []);
+
+  // Sidebar yalnız mobil overlay-də seçimdən sonra bağlanır; masaüstündə açıq qalır.
+  function closeSidebarOnMobile() {
+    if (window.matchMedia('(max-width: 767px)').matches) setSidebarOpen(false);
+  }
+
+  function toggleSortOrder() {
+    setSortOrder((current) => {
+      const next = current === 'oldest' ? 'newest' : 'oldest';
+      try {
+        window.localStorage.setItem(SORT_STORAGE_KEY, next);
+      } catch {
+        // Storage may be unavailable; the in-memory choice still applies.
+      }
+      return next;
+    });
+  }
 
   useEffect(() => {
     const callbackParams = new URLSearchParams(`${window.location.search.slice(1)}&${window.location.hash.slice(1)}`);
@@ -189,8 +212,7 @@ export function FTodoApp() {
     return null;
   }
 
-  const sortedDaily = sortAlphabetical ? [...todayTodos].sort((a, b) => a.title.localeCompare(b.title)) : todayTodos;
-  const sortedOnce = sortAlphabetical ? [...onceTodos].sort((a, b) => a.title.localeCompare(b.title)) : onceTodos;
+
 
   return (
     <main className={`app-shell ${sidebarOpen ? 'sidebar-open' : ''}`}>
@@ -200,13 +222,11 @@ export function FTodoApp() {
         folders={[...BASE_FOLDERS, ...customFolders]}
         counts={folderCounts}
         folder={folder}
-        onFolder={(name) => { setFolder(name); setView('notes'); setSidebarOpen(false); }}
-        onNewFolder={() => { createFolder(); setSidebarOpen(false); }}
-        onOpenAuth={(mode) => { setAuthMode(mode); setAuthMessage(''); setAuthOpen(true); setSidebarOpen(false); }}
-        onSignOut={() => { signOut(); setSidebarOpen(false); }}
-        onAccount={() => { setAccountOpen(true); setSidebarOpen(false); }}
-        onSort={() => { setSortAlphabetical(!sortAlphabetical); setSidebarOpen(false); }}
-        onToggleView={() => { setGridView(!gridView); setSidebarOpen(false); }}
+        onFolder={(name) => { setFolder(name); setView('notes'); closeSidebarOnMobile(); }}
+        onNewFolder={() => { createFolder(); closeSidebarOnMobile(); }}
+        onOpenAuth={(mode) => { setAuthMode(mode); setAuthMessage(''); setAuthOpen(true); closeSidebarOnMobile(); }}
+        onSignOut={() => { signOut(); closeSidebarOnMobile(); }}
+        onAccount={() => { setAccountOpen(true); closeSidebarOnMobile(); }}
         onClose={() => setSidebarOpen(false)}
       />
       <div className="app-content">
@@ -216,14 +236,14 @@ export function FTodoApp() {
           onSidebar={() => setSidebarOpen(!sidebarOpen)}
           gridView={gridView}
           onToggleView={() => setGridView(!gridView)}
-          sortLabel={sortAlphabetical ? 'Yaradılma sırasına görə sırala' : 'Əlifbaya görə sırala'}
-          onSort={() => setSortAlphabetical(!sortAlphabetical)}
+          sortLabel={sortOrder === 'oldest' ? 'Ən sonuncudan birinciyə sırala' : 'Ən birincidən sonuncuya sırala'}
+          onSort={toggleSortOrder}
         />
         {syncError && <div className="sync-notice" role="alert"><span>{syncError} Qonaq todo-ları brauzerdə saxlanılıb.</span><button onClick={retrySync}>Yenidən yoxla</button></div>}
         {view === 'notes' ? (
           <NotesView notes={visibleNotes} query={query} folder={folder} gridView={gridView} onOpen={(note) => setEditingId(note.id)}/>
         ) : (
-          <TasksView todos={todos} dailyTodos={sortedDaily} onceTodos={sortedOnce} previousDays={previousDays} today={today} todayKey={todayKey} query={query} elapsed={getElapsed} onCreate={() => { setNewTodoKind('once'); setFormOpen(true); }} onToggleDone={toggleDone} onOpenDetails={setSelectedTodo}/>
+          <TasksView todos={todos} dailyTodos={todayTodos} onceTodos={onceTodos} previousDays={previousDays} today={today} todayKey={todayKey} sortOrder={sortOrder} query={query} elapsed={getElapsed} onCreate={() => { setNewTodoKind('once'); setFormOpen(true); }} onToggleDone={toggleDone} onOpenDetails={setSelectedTodo}/>
         )}
       </div>
       <BottomBar query={query} onQueryChange={setQuery} onCreate={handleCreate} createLabel={view === 'notes' ? 'Yeni qeyd' : 'Yeni tapşırıq'}/>

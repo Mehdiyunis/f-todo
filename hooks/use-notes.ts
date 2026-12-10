@@ -2,6 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DELETED_RETENTION_DAYS, purgeExpiredNotes } from '@/lib/folders';
+import {
+  deriveNoteTitle,
+  hasNoteContent,
+  withDerivedNoteTitle,
+} from '@/lib/notes';
 import { supabase } from '@/lib/supabase';
 import { isUuid, newUuid } from '@/lib/todos';
 import { NOTES_DELETED_STORAGE_KEY, NOTES_STORAGE_KEY, type Note, type NoteColor } from '@/lib/theme';
@@ -19,10 +24,6 @@ type NoteRow = {
   deleted_at: string | null;
   updated_at: string | null;
 };
-
-function hasContent(note: Note) {
-  return note.title.trim().length > 0 && note.body.trim().length > 0;
-}
 
 function noteTime(note: Note) {
   const time = Date.parse(note.updatedAt);
@@ -97,13 +98,16 @@ function readStoredNotes(): Note[] {
     const parsed: unknown = JSON.parse(window.localStorage.getItem(NOTES_STORAGE_KEY) || '[]');
     if (!Array.isArray(parsed)) return [];
     const now = new Date().toISOString();
-    return withUuids(parsed as Note[]).map((note) => ({
-      ...note,
-      updatedAt: note.updatedAt ?? now,
-      // Əvvəl sinxronlaşmış (owner-i olan) note buluddan silinibsə,
-      // geri qaytarılmır. Yalnız lokal note yüklənməlidir.
-      pendingSync: note.pendingSync ?? !note.owner,
-    }));
+    return withUuids(parsed as Note[]).map((note) => {
+      const titled = withDerivedNoteTitle(note);
+      return {
+        ...titled,
+        updatedAt: titled.updatedAt ?? now,
+        // Əvvəl sinxronlaşmış (owner-i olan) note buluddan silinibsə,
+        // geri qaytarılmır. Yalnız lokal note yüklənməlidir.
+        pendingSync: titled.pendingSync ?? (titled === note ? !note.owner : true),
+      };
+    });
   } catch {
     return [];
   }
@@ -165,8 +169,11 @@ export function useNotes(userId?: string) {
       const owned = local.filter((note) => !note.owner || note.owner === ownerId);
 
       const merged = new Map<string, Note>();
+      const derivedIds = new Set<string>();
       for (const row of (data ?? []) as NoteRow[]) {
-        const note = fromRow(row, ownerId);
+        const raw = fromRow(row, ownerId);
+        const note = withDerivedNoteTitle(raw);
+        if (note !== raw) derivedIds.add(note.id);
         if (!tombstones.has(note.id)) merged.set(note.id, note);
       }
 
@@ -190,6 +197,11 @@ export function useNotes(userId?: string) {
         }
       }
 
+      // Buluddakı title-sız noteların avtomatik title-ı geri yazılsın.
+      for (const id of derivedIds) {
+        if (merged.has(id) && !tombstones.has(id)) pushIds.add(id);
+      }
+
       const expiredIds = [...merged.values()].filter(isExpired).map((note) => note.id);
       for (const id of expiredIds) merged.delete(id);
 
@@ -207,7 +219,7 @@ export function useNotes(userId?: string) {
       }
 
       const rows = [...merged.values()]
-        .filter((note) => pushIds.has(note.id) && hasContent(note))
+        .filter((note) => pushIds.has(note.id) && hasNoteContent(note))
         .map((note) => toRow(note, ownerId));
       if (rows.length) {
         const { error: upsertError } = await client.from('notes').upsert(rows);
@@ -296,12 +308,24 @@ export function useNotes(userId?: string) {
 
   const updateNote = useCallback(
     (id: string, patch: Partial<Omit<Note, 'id'>>) => {
+      const now = new Date().toISOString();
       commit(
-        notesRef.current.map((note) =>
-          note.id === id
-            ? { ...note, ...patch, updatedAt: new Date().toISOString(), pendingSync: true }
-            : note,
-        ),
+        notesRef.current.map((note) => {
+          if (note.id !== id) return note;
+          const nextBody = patch.body ?? note.body;
+          const previousAuto = note.title === deriveNoteTitle(note.body);
+          let nextTitle = patch.title ?? note.title;
+          if (nextTitle.trim().length === 0 || (patch.title === undefined && previousAuto)) {
+            nextTitle = deriveNoteTitle(nextBody);
+          }
+          return {
+            ...note,
+            ...patch,
+            title: nextTitle,
+            updatedAt: now,
+            pendingSync: true,
+          };
+        }),
       );
     },
     [commit],

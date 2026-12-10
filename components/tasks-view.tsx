@@ -12,6 +12,7 @@ type TasksViewProps = {
   previousDays: string[];
   today: Date | null;
   todayKey: string;
+  sortOrder: 'oldest' | 'newest';
   query: string;
   elapsed: (todo: Todo, date?: string) => number;
   onCreate: () => void;
@@ -19,13 +20,15 @@ type TasksViewProps = {
   onOpenDetails: (todo: Todo) => void;
 };
 
-export function TasksView({ todos, dailyTodos, onceTodos, previousDays, today, todayKey, query, elapsed, onCreate, onToggleDone, onOpenDetails }: TasksViewProps) {
+export function TasksView({ todos, dailyTodos, onceTodos, previousDays, today, todayKey, sortOrder, query, elapsed, onCreate, onToggleDone, onOpenDetails }: TasksViewProps) {
   const [completedOpen, setCompletedOpen] = useState(false);
   const [expandedDate, setExpandedDate] = useState<string | null>(null);
   const needle = query.trim().toLocaleLowerCase();
   const matches = (todo: Todo) => !needle || todo.title.toLocaleLowerCase().includes(needle);
+  const byCreated = (a: Todo, b: Todo) => Date.parse(a.createdAt) - Date.parse(b.createdAt);
+  const sortTasks = (items: Todo[]) => items.sort((a, b) => sortOrder === 'oldest' ? byCreated(a, b) : byCreated(b, a));
 
-  const todayTodos = [...dailyTodos, ...onceTodos].filter(matches);
+  const todayTodos = sortTasks([...dailyTodos, ...onceTodos].filter(matches));
   const pending = todayTodos.filter((todo) => !todo.doneDates.includes(todayKey));
   const completed = todayTodos.filter((todo) => todo.doneDates.includes(todayKey));
 
@@ -67,7 +70,7 @@ export function TasksView({ todos, dailyTodos, onceTodos, previousDays, today, t
         <div className="completed-block">
           {previousDays.map((key) => {
             const date = new Date(`${key}T12:00:00`);
-            const items = todos.filter((todo) => todo.kind === 'daily' && todo.createdAt.slice(0, 10) <= key && todo.days.includes(date.getDay()) && matches(todo));
+            const items = sortTasks(todos.filter((todo) => todo.kind === 'daily' && todo.createdAt.slice(0, 10) <= key && todo.days.includes(date.getDay()) && matches(todo)));
             if (!items.length) return null;
             const isOpen = expandedDate === key;
             return (
